@@ -1,60 +1,88 @@
 {
-  "network": "testnet",
-  "contract_address": {
-    "index": 12802,
-    "subindex": 0
+  "agentTokenId": 1675,
+  "badgeTokenAddress": "JyP9WWZcozovMYLJWWexS",
+  "registrationTxHash": "52878e820c5123c7388e2667af166d582281d9510bd018d14c7dec130b39140f",
+  "registrationBlockHeight": 51597057,
+  "onChainAgent": {
+    "tokenAddress": "JyP9WWZcozovMYLJWWexS",
+    "tokenId": 1675,
+    "ownerAccount": "3V77ovX6oq8WQwGanBeuBLee6JD4Czfm5RewqU4etkzFx17rLZ",
+    "agentWallet": "3V77ovX6oq8WQwGanBeuBLee6JD4Czfm5RewqU4etkzFx17rLZ",
+    "status": "Active",
+    "registeredAt": "2026-12-02T23:13:56.605+00:00",
+    "agentUri": null,
+    "metadataHashHex": "8ae4861e5313d83ba09b977d96d4a59d760bbc8507ae9207b1044ccb8be291cd",
+    "cis8": {
+      "linked": true,
+      "contractIndex": 12801,
+      "namespace": "eip155:8453",
+      "keyType": "secp256k1-uncompressed",
+      "publicKeyHex": "044e010173c01b40d186c35b9598dac7dd1d65b3891de1ebaca96d585b6fb87bd3f6cf9cad84d88a267a99cf79758c3163282eed761ef5ea689a12dc47080c4eb2",
+      "derivedEvmAddress": "0x5236AB695CFF69D48b4B4bD5d838E8450BE11525",
+      "registryStatus": "Active",
+      "registryOwner": "3V77ovX6oq8WQwGanBeuBLee6JD4Czfm5RewqU4etkzFx17rLZ",
+      "proofScheme": "ethereum-personal-sign",
+      "ownerMatchesAgent": true
+    }
   },
-  "receive_name": "CIS-8004.register",
-  "parameter_json": {
-    "agent_uri": {
-      "Some": [
-        "https://sentinelfleet.tech/.well-known/agent-card.json"
-      ]
+  "setAgentUriPayload": {
+    "network": "testnet",
+    "contract_address": {
+      "index": 12802,
+      "subindex": 0
     },
-    "metadata_hash": {
-      "Some": [
-        [
-          24,
-          55,
-          161,
-          196,
-          14,
-          167,
-          209,
-          174,
-          20,
-          254,
-          26,
-          57,
-          178,
-          149,
-          221,
-          58,
-          212,
-          9,
-          58,
-          49,
-          113,
-          12,
-          68,
-          175,
-          77,
-          93,
-          1,
-          250,
-          84,
-          144,
-          165,
-          163
+    "receive_name": "CIS-8004.setAgentURI",
+    "parameter_json": {
+      "token_id": "8b06000000000000",
+      "agent_uri": {
+        "Some": [
+          "https://sentinelfleet.tech/.well-known/agent-card.json"
         ]
-      ]
+      },
+      "metadata_hash": {
+        "Some": [
+          [
+            79,
+            138,
+            147,
+            42,
+            2,
+            97,
+            25,
+            48,
+            9,
+            28,
+            28,
+            37,
+            140,
+            22,
+            147,
+            231,
+            110,
+            1,
+            86,
+            64,
+            234,
+            41,
+            188,
+            68,
+            112,
+            219,
+            51,
+            85,
+            170,
+            44,
+            194,
+            16
+          ]
+        ]
+      }
     },
-    "external_reference": {
-      "None": []
-    },
-    "initial_metadata": []
-  },
-  "parameter_hex": "013600000068747470733a2f2f73656e74696e656c666c6565742e746563682f2e77656c6c2d6b6e6f776e2f6167656e742d636172642e6a736f6e011837a1c40ea7d1ae14fe1a39b295dd3ad4093a31710c44af4d5d01fa5490a5a30000000000",
-  "suggested_energy": 30000,
-  "sender": "3V77ovX6oq8WQwGanBeuBLee6JD4Czfm5RewqU4etkzFx17rLZ"
+    "parameter_hex": "088b06000000000000013600000068747470733a2f2f73656e74696e656c666c6565742e746563682f2e77656c6c2d6b6e6f776e2f6167656e742d636172642e6a736f6e014f8a932a02611930091c1c258c1693e76e015640ea29bc4470db3355aa2cc210",
+    "suggested_energy": 30000,
+    "sender": "3V77ovX6oq8WQwGanBeuBLee6JD4Czfm5RewqU4etkzFx17rLZ",
+    "notes": [
+      "token_id is encoded in CIS-2 TokenIdU64 form: [0x08][8 LE bytes] (9 bytes total). See CIS-8004 v1.1 §4.2.1."
+    ]
+  }
 }

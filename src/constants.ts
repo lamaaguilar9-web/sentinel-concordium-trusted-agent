@@ -42,6 +42,13 @@ export const SENTINEL_IDENTITY = {
   baseOperationalAddress:
     process.env.SENTINEL_BASE_ADDRESS ??
     "0x5236AB695CFF69D48b4B4bD5d838E8450BE11525",
+  agentTokenId: Number(process.env.CONCORDIUM_AGENT_TOKEN_ID ?? "1675"),
+  badgeTokenAddress:
+    process.env.CONCORDIUM_BADGE_TOKEN_ADDRESS ?? "JyP9WWZcozovMYLJWWexS",
+  onChainUncompressedPubKeyHex:
+    "044e010173c01b40d186c35b9598dac7dd1d65b3891de1ebaca96d585b6fb87bd3f6cf9cad84d88a267a99cf79758c3163282eed761ef5ea689a12dc47080c4eb2",
+  registrationTxHash: "52878e820c5123c7388e2667af166d582281d9510bd018d14c7dec130b39140f",
+  registrationBlockHeight: 51597057,
   baseTestnetCaip2: "eip155:84532", // Base Sepolia Testnet for Testnet x402 flows
   baseMainnetCaip2: "eip155:8453", // Base Mainnet operational identity namespace
   baseSepoliaUsdcAsset: "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
@@ -56,8 +63,9 @@ export const SENTINEL_IDENTITY = {
 export const CONCORDIUM_BADGE_EXTENSION_URI =
   "https://docs.concordium.com/a2a-extensions/concordium-badge/v1";
 
-/** Live public Concordium Testnet reference badges used for non-destructive live verification tests. */
+/** Live public Concordium Testnet badges used in end-to-end verification. */
 export const PUBLIC_TESTNET_REFERENCE_BADGES = {
-  validActiveBadge: "JyP9WMomMnpViYS5wqbw4", // token_id=1667 on <12802, 0> (badge_valid=true)
-  invalidHashMismatchBadge: "JyP9TuVfyJhJganGq2W8d", // token_id=1 on <12802, 0> (card 404 / hash mismatch, badge_valid=false)
+  sentinelOfficialBadge: "JyP9WWZcozovMYLJWWexS", // Sentinel Fleet Agent #1675 on <12802, 0> + CIS-8 <12801, 0>
+  validHostedCardBadge: "JyP9WMomMnpViYS5wqbw4", // token_id=1667 on <12802, 0> (hosted card badge_valid=true)
+  invalidHashMismatchBadge: "JyP9TuVfyJhJganGq2W8d", // token_id=1 on <12802, 0> (card 404 / hash mismatch)
 } as const;

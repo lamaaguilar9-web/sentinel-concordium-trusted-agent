@@ -78,7 +78,7 @@
         "description": "Verified by Concordium badge — on-chain agent identity in a CIS-8004 registry",
         "required": false,
         "params": {
-          "tokenAddress": null,
+          "tokenAddress": "ccd:4221332d34e1694168c2a0c0b3fd0f27/cis-2:JyP9WWZcozovMYLJWWexS",
           "owner": {
             "account": "ccd:4221332d34e1694168c2a0c0b3fd0f27:3V77ovX6oq8WQwGanBeuBLee6JD4Czfm5RewqU4etkzFx17rLZ",
             "did": "did:ccd:testnet:acc:3V77ovX6oq8WQwGanBeuBLee6JD4Czfm5RewqU4etkzFx17rLZ"
@@ -92,6 +92,8 @@
             "kind": "Cis8",
             "namespace": "eip155:8453",
             "identifier": "0x5236AB695CFF69D48b4B4bD5d838E8450BE11525",
+            "keyType": "secp256k1-uncompressed",
+            "publicKey": "044e010173c01b40d186c35b9598dac7dd1d65b3891de1ebaca96d585b6fb87bd3f6cf9cad84d88a267a99cf79758c3163282eed761ef5ea689a12dc47080c4eb2",
             "contractAddress": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12801.0"
           },
           "services": {
@@ -99,10 +101,10 @@
             "x402RecipientEvm": "0x5236AB695CFF69D48b4B4bD5d838E8450BE11525",
             "mcpDiscovery": "https://api.sentinelfleet.tech/llms.txt"
           },
-          "verify": "Resolve tokenAddress via CIS-8004 agent_of; confirm owner + status=Active + card SHA-256 == metadata_hash + CIS-8 externalReference.",
+          "verify": "Resolve tokenAddress via CIS-8004 agent_of; confirm owner + status=Active + card SHA-256 == metadata_hash.",
           "verification": {
             "service": "Concordium Agent Registry",
-            "verifyUrl": "https://agent-registry-mcp.concordium.com/v1/badge-check/3V77ovX6oq8WQwGanBeuBLee6JD4Czfm5RewqU4etkzFx17rLZ?network=testnet",
+            "verifyUrl": "https://agent-registry-mcp.concordium.com/v1/badge-check/JyP9WWZcozovMYLJWWexS",
             "mcp": "https://agent-registry-mcp.concordium.com/mcp",
             "docs": "https://docs.concordium.com/en/mainnet/technical-reference/agent-registry/concordium-badge.html"
           }
@@ -112,7 +114,7 @@
   },
   "registrations": [
     {
-      "agentId": null,
+      "agentId": 1675,
       "agentRegistry": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12802.0",
       "externalWallet": "eip155:8453:0x5236AB695CFF69D48b4B4bD5d838E8450BE11525"
     }

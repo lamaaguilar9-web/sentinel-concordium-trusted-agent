@@ -28,6 +28,8 @@ export interface ConcordiumExternalReference {
   kind: "Cis8";
   namespace: string;
   identifier: string;
+  keyType: "secp256k1-uncompressed";
+  publicKey: string;
   contractAddress: string;
 }
 
@@ -258,7 +260,8 @@ export function buildSentinelAgentCard(options: BuildAgentCardOptions = {}): Bui
   const externalNamespace = options.externalNamespace ?? SENTINEL_IDENTITY.baseMainnetCaip2;
   const agentUri = options.agentUri ?? SENTINEL_IDENTITY.agentCardUri;
   const version = options.version ?? "2.3.0";
-  const tokenId = options.tokenId ?? null;
+  const tokenId =
+    options.tokenId === undefined ? SENTINEL_IDENTITY.agentTokenId : options.tokenId;
 
   const chainPrefix = CONCORDIUM_TESTNET.caip2ChainId;
   const cis8004Ref = `${chainPrefix}:${CONCORDIUM_TESTNET.contracts.cis8004AgentRegistry.index}.${CONCORDIUM_TESTNET.contracts.cis8004AgentRegistry.subindex}`;
@@ -266,14 +269,15 @@ export function buildSentinelAgentCard(options: BuildAgentCardOptions = {}): Bui
   const ownerDid = `did:ccd:testnet:acc:${ownerAccount}`;
 
   const resolvedBadgeBase58 =
-    options.badgeTokenAddress ??
-    (tokenId !== null
-      ? computeCis2TokenAddress(
-          CONCORDIUM_TESTNET.contracts.cis8004AgentRegistry.index,
-          CONCORDIUM_TESTNET.contracts.cis8004AgentRegistry.subindex,
-          tokenId
-        )
-      : null);
+    options.badgeTokenAddress !== undefined
+      ? options.badgeTokenAddress
+      : tokenId !== null
+        ? computeCis2TokenAddress(
+            CONCORDIUM_TESTNET.contracts.cis8004AgentRegistry.index,
+            CONCORDIUM_TESTNET.contracts.cis8004AgentRegistry.subindex,
+            tokenId
+          )
+        : null;
 
   const caipTokenAddress = resolvedBadgeBase58
     ? `${chainPrefix}/cis-2:${resolvedBadgeBase58}`
@@ -300,6 +304,8 @@ export function buildSentinelAgentCard(options: BuildAgentCardOptions = {}): Bui
         kind: "Cis8",
         namespace: externalNamespace,
         identifier: externalAddress,
+        keyType: "secp256k1-uncompressed",
+        publicKey: SENTINEL_IDENTITY.onChainUncompressedPubKeyHex,
         contractAddress: cis8Ref,
       },
       services: {
@@ -308,10 +314,10 @@ export function buildSentinelAgentCard(options: BuildAgentCardOptions = {}): Bui
         mcpDiscovery: "https://api.sentinelfleet.tech/llms.txt",
       },
       verify:
-        "Resolve tokenAddress via CIS-8004 agent_of; confirm owner + status=Active + card SHA-256 == metadata_hash + CIS-8 externalReference.",
+        "Resolve tokenAddress via CIS-8004 agent_of; confirm owner + status=Active + card SHA-256 == metadata_hash.",
       verification: {
         service: "Concordium Agent Registry",
-        verifyUrl: `${CONCORDIUM_TESTNET.badgeCheckRestBaseUrl}/${verifyTarget}?network=testnet`,
+        verifyUrl: `${CONCORDIUM_TESTNET.badgeCheckRestBaseUrl}/${verifyTarget}`,
         mcp: CONCORDIUM_TESTNET.agentRegistryMcpUrl,
         docs: "https://docs.concordium.com/en/mainnet/technical-reference/agent-registry/concordium-badge.html",
       },

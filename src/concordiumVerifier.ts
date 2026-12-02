@@ -5,11 +5,14 @@
  * 1. Direct L1 Concordium Testnet gRPC verification (`grpc.testnet.concordium.com:20000` TLS)
  *    via `@concordium/web-sdk/nodejs` (`ConcordiumGRPCNodeClient`, `AccountAddress`, `ContractAddress`)
  * 2. Official Concordium Agent Registry MCP Server (`https://agent-registry-mcp.concordium.com/mcp`)
- *    for CIS-8004 badge verification (`check_badge`), SHA-256 card hash checks, and payload building.
+ *    for CIS-8004 on-chain agent lookups (`agent_by_token_address`), CIS-8 key verification
+ *    (`owner_of_key`), badge checks (`check_badge`), and payload builders.
  */
 
 import { AccountAddress, ContractAddress } from "@concordium/web-sdk";
 import { ConcordiumGRPCNodeClient, credentials } from "@concordium/web-sdk/nodejs";
+import { type Hex } from "viem";
+import { publicKeyToAddress } from "viem/accounts";
 import { CONCORDIUM_TESTNET, SENTINEL_IDENTITY } from "./constants.js";
 
 export interface ConcordiumTestnetChainSnapshot {
@@ -33,17 +36,42 @@ export interface ConcordiumTestnetChainSnapshot {
   };
 }
 
+export interface OnChainAgentAndCis8Report {
+  tokenAddress: string;
+  tokenId: number;
+  ownerAccount: string;
+  agentWallet: string | null;
+  status: string;
+  registeredAt: string | null;
+  agentUri: string | null;
+  metadataHashHex: string | null;
+  cis8: {
+    linked: boolean;
+    contractIndex: number | null;
+    namespace: string | null;
+    keyType: string | null;
+    publicKeyHex: string | null;
+    derivedEvmAddress: string | null;
+    registryStatus: string | null;
+    registryOwner: string | null;
+    proofScheme: string | null;
+    ownerMatchesAgent: boolean;
+  };
+}
+
 export interface BadgeVerificationReport {
   badgeIdOrAccount: string;
   tokenAddress: string | null;
   tokenId: number | null;
   ownerAccount: string | null;
   statusActive: boolean;
+  hasOnChainAgentUri: boolean;
   onChainMetadataHashHex: string | null;
   cardSha256Hex: string | null;
   hashMatchesOnChain: boolean;
   badgeWellFormed: boolean;
   badgeValid: boolean;
+  onChainCis8Verified: boolean;
   externalReference: {
     namespace: string | null;
     identifier: string | null;
@@ -57,12 +85,13 @@ export interface AgentRegistryMcpBuildRegisterResult {
   receive_name: string;
   parameter_hex: string;
   parameter_json: Record<string, unknown>;
-  suggested_energy: number;
-  sender: string;
+  suggested_energy?: number;
+  sender?: string;
 }
 
 export interface ConcordiumVerifierAdapter {
   inspectTestnetChain(ownerAccount?: string): Promise<ConcordiumTestnetChainSnapshot>;
+  inspectOnChainAgentRecord(tokenAddress: string): Promise<OnChainAgentAndCis8Report>;
   verifyConcordiumBadge(badgeTokenOrAccount: string): Promise<BadgeVerificationReport>;
   buildCis8004RegisterPayload(params: {
     sender: string;
@@ -86,6 +115,21 @@ function normalizeHexHash(val: unknown): string {
     }
   }
   return "";
+}
+
+export function deriveEvmAddressFromSecp256k1Hex(publicKeyHex: string | null): string | null {
+  if (!publicKeyHex) {
+    return null;
+  }
+  const clean = publicKeyHex.replace(/^0x/i, "").trim();
+  if (!/^(04[0-9a-fA-F]{128}|0[23][0-9a-fA-F]{64})$/.test(clean)) {
+    return null;
+  }
+  try {
+    return publicKeyToAddress(`0x${clean}` as Hex);
+  } catch {
+    return null;
+  }
 }
 
 export class LiveConcordiumTestnetVerifier implements ConcordiumVerifierAdapter {
@@ -228,6 +272,84 @@ export class LiveConcordiumTestnetVerifier implements ConcordiumVerifierAdapter 
     };
   }
 
+  public async inspectOnChainAgentRecord(tokenAddress: string): Promise<OnChainAgentAndCis8Report> {
+    const agentRec = await this.callRegistryMcpTool<Record<string, unknown>>(
+      "agent_by_token_address",
+      {
+        token_address: tokenAddress,
+        network: "testnet",
+      }
+    );
+
+    const ownerAccount = String(agentRec.owner_account ?? "");
+    const extRef = agentRec.external_reference as
+      | {
+          contract_address?: { index?: number; subindex?: number };
+          kind?: string;
+          key?: { namespace?: string; key_type?: string; public_key_hex?: string };
+        }
+      | undefined;
+
+    const namespace = extRef?.key?.namespace ?? null;
+    const keyType = extRef?.key?.key_type ?? null;
+    const publicKeyHex = extRef?.key?.public_key_hex ?? null;
+    const derivedEvmAddress = deriveEvmAddressFromSecp256k1Hex(publicKeyHex);
+
+    let registryStatus: string | null = null;
+    let registryOwner: string | null = null;
+    let proofScheme: string | null = null;
+
+    if (namespace && keyType && publicKeyHex) {
+      try {
+        const keyOwnerRec = await this.callRegistryMcpTool<Record<string, unknown> | null>(
+          "owner_of_key",
+          {
+            network: "testnet",
+            external_key: {
+              namespace,
+              key_type: keyType,
+              public_key_hex: publicKeyHex,
+            },
+          }
+        );
+        if (keyOwnerRec) {
+          registryStatus = typeof keyOwnerRec.status === "string" ? keyOwnerRec.status : null;
+          registryOwner = typeof keyOwnerRec.owner === "string" ? keyOwnerRec.owner : null;
+          proofScheme =
+            typeof keyOwnerRec.proof_scheme === "string" ? keyOwnerRec.proof_scheme : null;
+        }
+      } catch {
+        registryStatus = null;
+      }
+    }
+
+    return {
+      tokenAddress: String(agentRec.token_address ?? tokenAddress),
+      tokenId: Number(agentRec.token_id_u64 ?? agentRec.token_id ?? 0),
+      ownerAccount,
+      agentWallet: typeof agentRec.agent_wallet === "string" ? agentRec.agent_wallet : null,
+      status: String(agentRec.status ?? "Unknown"),
+      registeredAt: typeof agentRec.registered_at === "string" ? agentRec.registered_at : null,
+      agentUri: typeof agentRec.agent_uri === "string" ? agentRec.agent_uri : null,
+      metadataHashHex:
+        typeof agentRec.metadata_hash_hex === "string" ? agentRec.metadata_hash_hex : null,
+      cis8: {
+        linked: Boolean(extRef?.kind === "Cis8" && publicKeyHex),
+        contractIndex: extRef?.contract_address?.index ?? null,
+        namespace,
+        keyType,
+        publicKeyHex,
+        derivedEvmAddress,
+        registryStatus,
+        registryOwner,
+        proofScheme,
+        ownerMatchesAgent: Boolean(
+          registryOwner && ownerAccount && registryOwner === ownerAccount
+        ),
+      },
+    };
+  }
+
   public async verifyConcordiumBadge(
     badgeTokenOrAccount: string
   ): Promise<BadgeVerificationReport> {
@@ -236,7 +358,6 @@ export class LiveConcordiumTestnetVerifier implements ConcordiumVerifierAdapter 
       network: "testnet",
     });
 
-    // Account-level response has `agents: [...]`; single-badge response has `badge_valid` at top-level.
     const targetRecord: Record<string, unknown> = Array.isArray(raw.agents)
       ? ((raw.agents[0] as Record<string, unknown> | undefined) ?? {})
       : raw;
@@ -258,24 +379,56 @@ export class LiveConcordiumTestnetVerifier implements ConcordiumVerifierAdapter 
       };
     });
 
+    const tokenAddress =
+      typeof targetRecord.token_address === "string" ? targetRecord.token_address : null;
+    const statusActive = Boolean(checks.status_active);
+    const hasOnChainAgentUri = Boolean(checks.has_agent_uri);
+    const onChainMetadataHashHex =
+      typeof onChain.metadata_hash_hex === "string" ? onChain.metadata_hash_hex : null;
+
+    let resolvedNamespace: string | null = extRef.key?.namespace ?? null;
+    let resolvedIdentifier: string | null =
+      extRef.identifier ?? deriveEvmAddressFromSecp256k1Hex(extRef.key?.public_key_hex ?? null);
+    let onChainCis8Verified = false;
+
+    // Enrich with direct on-chain CIS-8004 + CIS-8 lookup when active token has CIS-8 binding
+    if (statusActive && tokenAddress) {
+      try {
+        const directRec = await this.inspectOnChainAgentRecord(tokenAddress);
+        if (directRec.cis8.linked) {
+          resolvedNamespace = directRec.cis8.namespace ?? resolvedNamespace;
+          resolvedIdentifier = directRec.cis8.derivedEvmAddress ?? resolvedIdentifier;
+          onChainCis8Verified = Boolean(
+            directRec.status === "Active" &&
+              directRec.metadataHashHex &&
+              directRec.cis8.registryStatus === "Active" &&
+              directRec.cis8.ownerMatchesAgent &&
+              directRec.cis8.derivedEvmAddress
+          );
+        }
+      } catch {
+        onChainCis8Verified = false;
+      }
+    }
+
     return {
       badgeIdOrAccount: badgeTokenOrAccount,
-      tokenAddress:
-        typeof targetRecord.token_address === "string" ? targetRecord.token_address : null,
+      tokenAddress,
       tokenId: typeof targetRecord.token_id === "number" ? targetRecord.token_id : null,
       ownerAccount:
         typeof onChain.owner_account === "string" ? onChain.owner_account : null,
-      statusActive: Boolean(checks.status_active),
-      onChainMetadataHashHex:
-        typeof onChain.metadata_hash_hex === "string" ? onChain.metadata_hash_hex : null,
+      statusActive,
+      hasOnChainAgentUri,
+      onChainMetadataHashHex,
       cardSha256Hex:
         typeof targetRecord.card_sha256 === "string" ? targetRecord.card_sha256 : null,
       hashMatchesOnChain: Boolean(checks.hash_matches_on_chain),
       badgeWellFormed: Boolean(checks.badge_well_formed),
       badgeValid: Boolean(targetRecord.badge_valid),
+      onChainCis8Verified,
       externalReference: {
-        namespace: extRef.key?.namespace ?? null,
-        identifier: extRef.identifier ?? extRef.key?.public_key_hex ?? null,
+        namespace: resolvedNamespace,
+        identifier: resolvedIdentifier,
       },
       issues,
     };
@@ -286,8 +439,9 @@ export class LiveConcordiumTestnetVerifier implements ConcordiumVerifierAdapter 
     agentUri: string;
     metadataHashHex: string;
   }): Promise<AgentRegistryMcpBuildRegisterResult> {
-    return this.callRegistryMcpTool<AgentRegistryMcpBuildRegisterResult>("build_register", {
+    return this.callRegistryMcpTool<AgentRegistryMcpBuildRegisterResult>("build_set_agent_uri", {
       network: "testnet",
+      token_id: SENTINEL_IDENTITY.agentTokenId,
       sender: params.sender,
       agent_uri: params.agentUri,
       metadata_hash_hex: params.metadataHashHex,

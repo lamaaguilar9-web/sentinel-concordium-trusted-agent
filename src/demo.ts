@@ -1,6 +1,9 @@
 /**
  * End-to-End Reproducible Demo — Sentinel Fleet x Concordium Trusted Agents Hackathon (Testnet)
  *
+ * Verifies Sentinel Fleet's real minted Agent #1675 (`JyP9WWZcozovMYLJWWexS`) on Concordium
+ * Testnet (<12802, 0> CIS-8004 + <12801, 0> CIS-8) before gating an x402 Testnet call.
+ *
  * Run live against Concordium Testnet gRPC + Agent Registry MCP:
  *   npm run demo
  * Or offline deterministic mode:
@@ -23,7 +26,9 @@ import {
   type BadgeVerificationReport,
   type ConcordiumTestnetChainSnapshot,
   type ConcordiumVerifierAdapter,
+  deriveEvmAddressFromSecp256k1Hex,
   LiveConcordiumTestnetVerifier,
+  type OnChainAgentAndCis8Report,
 } from "./concordiumVerifier.js";
 import {
   CONCORDIUM_TESTNET,
@@ -41,19 +46,46 @@ class OfflineDeterministicTestnetVerifier implements ConcordiumVerifierAdapter {
       grpcEndpoint: "offline-fixture (grpc.testnet.concordium.com:20000)",
       genesisHashHex: CONCORDIUM_TESTNET.genesisHashHex,
       genesisMatchesExpected: true,
-      finalizedBlockHashHex: "a1b2c3d4e5f60718293a4b5c6d7e8f90112233445566778899aabbccddeeff00",
-      finalizedBlockHeight: "43850000",
+      finalizedBlockHashHex: "4b84db548fb7695abfd3d2fb7d7aee6e14e6301777b41db0af534fe05906b43c",
+      finalizedBlockHeight: String(SENTINEL_IDENTITY.registrationBlockHeight),
       ownerAccount: {
         address: ownerAccount,
         existsOnChain: true,
-        balanceMicroCcd: "1000000000",
+        balanceMicroCcd: "19995000000",
         credentialCount: 1,
       },
       contracts: {
         cis8004Exists: true,
-        cis8004Name: "init_cis8004_agent_registry",
+        cis8004Name: "init_CIS-8004",
         cis8Exists: true,
-        cis8Name: "init_cis8_external_key_registry",
+        cis8Name: "init_CIS-8",
+      },
+    };
+  }
+
+  public async inspectOnChainAgentRecord(tokenAddress: string): Promise<OnChainAgentAndCis8Report> {
+    return {
+      tokenAddress,
+      tokenId: SENTINEL_IDENTITY.agentTokenId,
+      ownerAccount: SENTINEL_IDENTITY.concordiumTestnetAccount,
+      agentWallet: SENTINEL_IDENTITY.concordiumTestnetAccount,
+      status: "Active",
+      registeredAt: "2026-12-02T23:13:56.605+00:00",
+      agentUri: null,
+      metadataHashHex: "8ae4861e5313d83ba09b977d96d4a59d760bbc8507ae9207b1044ccb8be291cd",
+      cis8: {
+        linked: true,
+        contractIndex: 12801,
+        namespace: "eip155:8453",
+        keyType: "secp256k1-uncompressed",
+        publicKeyHex: SENTINEL_IDENTITY.onChainUncompressedPubKeyHex,
+        derivedEvmAddress: deriveEvmAddressFromSecp256k1Hex(
+          SENTINEL_IDENTITY.onChainUncompressedPubKeyHex
+        ),
+        registryStatus: "Active",
+        registryOwner: SENTINEL_IDENTITY.concordiumTestnetAccount,
+        proofScheme: "ethereum-personal-sign",
+        ownerMatchesAgent: true,
       },
     };
   }
@@ -63,14 +95,16 @@ class OfflineDeterministicTestnetVerifier implements ConcordiumVerifierAdapter {
       return {
         badgeIdOrAccount: badgeTokenOrAccount,
         tokenAddress: badgeTokenOrAccount,
-        tokenId: 1668,
-        ownerAccount: "47fqitGWxrbkijJrtLTmX2R1DGHoCJzTt5Sha1nkmXxQzWoU47",
+        tokenId: 1,
+        ownerAccount: "3dt3UMPzRASZndjmKpSWgCP2HhmoxZrgs8FDPtZjNHZzj13hhB",
         statusActive: true,
+        hasOnChainAgentUri: true,
         onChainMetadataHashHex: "aaaa".repeat(16),
         cardSha256Hex: "bbbb".repeat(16),
         hashMatchesOnChain: false,
         badgeWellFormed: false,
         badgeValid: false,
+        onChainCis8Verified: false,
         externalReference: { namespace: null, identifier: null },
         issues: [
           {
@@ -85,16 +119,18 @@ class OfflineDeterministicTestnetVerifier implements ConcordiumVerifierAdapter {
     return {
       badgeIdOrAccount: badgeTokenOrAccount,
       tokenAddress: badgeTokenOrAccount,
-      tokenId: 1667,
+      tokenId: SENTINEL_IDENTITY.agentTokenId,
       ownerAccount: SENTINEL_IDENTITY.concordiumTestnetAccount,
       statusActive: true,
-      onChainMetadataHashHex: "dd3b4dddd5cd795f".repeat(4),
-      cardSha256Hex: "dd3b4dddd5cd795f".repeat(4),
-      hashMatchesOnChain: true,
+      hasOnChainAgentUri: false,
+      onChainMetadataHashHex: "8ae4861e5313d83ba09b977d96d4a59d760bbc8507ae9207b1044ccb8be291cd",
+      cardSha256Hex: null,
+      hashMatchesOnChain: false,
       badgeWellFormed: true,
-      badgeValid: true,
+      badgeValid: false,
+      onChainCis8Verified: true,
       externalReference: {
-        namespace: SENTINEL_IDENTITY.baseTestnetCaip2,
+        namespace: SENTINEL_IDENTITY.baseMainnetCaip2,
         identifier: SENTINEL_IDENTITY.baseOperationalAddress,
       },
       issues: [],
@@ -109,9 +145,10 @@ class OfflineDeterministicTestnetVerifier implements ConcordiumVerifierAdapter {
     return {
       network: "testnet",
       contract_address: { index: 12802, subindex: 0 },
-      receive_name: "CIS-8004.register",
-      parameter_hex: `01${Buffer.from(params.agentUri, "utf8").toString("hex")}${params.metadataHashHex}`,
+      receive_name: "CIS-8004.setAgentURI",
+      parameter_hex: `8b0600000000000001${params.metadataHashHex}`,
       parameter_json: {
+        token_id: SENTINEL_IDENTITY.agentTokenId,
         agent_uri: { Some: [params.agentUri] },
         metadata_hash: { Some: [params.metadataHashHex] },
       },
@@ -173,6 +210,8 @@ async function startEphemeralTestnetX402Server(): Promise<{ server: Server; url:
         network: "base-sepolia-testnet",
         verdict: "INVARIANT_INTACT",
         drift_bps: 0,
+        concordium_agent_id: SENTINEL_IDENTITY.agentTokenId,
+        concordium_badge: SENTINEL_IDENTITY.badgeTokenAddress,
         concordium_gated: true,
       })
     );
@@ -193,6 +232,9 @@ async function runDemo(): Promise<void> {
   const forceOffline = process.argv.includes("--offline");
   console.log("==========================================================================");
   console.log("  SENTINEL FLEET x CONCORDIUM TRUSTED AGENTS — TESTNET E2E DEMO");
+  console.log(
+    `  Official Agent: #${SENTINEL_IDENTITY.agentTokenId} (${SENTINEL_IDENTITY.badgeTokenAddress})`
+  );
   console.log(`  Mode: ${forceOffline ? "OFFLINE DETERMINISTIC" : "LIVE CONCORDIUM TESTNET (gRPC + MCP)"}`);
   console.log("==========================================================================\n");
 
@@ -204,8 +246,12 @@ async function runDemo(): Promise<void> {
   console.log("[1/4] Querying Concordium Testnet via @concordium/web-sdk/nodejs ...");
   const snapshot = await verifier.inspectTestnetChain(SENTINEL_IDENTITY.concordiumTestnetAccount);
   console.log(`  gRPC Endpoint:         ${snapshot.grpcEndpoint}`);
-  console.log(`  Genesis Hash Match:    ${snapshot.genesisMatchesExpected} (${snapshot.genesisHashHex.slice(0, 16)}...)`);
-  console.log(`  Finalized Height/Hash: #${snapshot.finalizedBlockHeight} (${snapshot.finalizedBlockHashHex.slice(0, 16)}...)`);
+  console.log(
+    `  Genesis Hash Match:    ${snapshot.genesisMatchesExpected} (${snapshot.genesisHashHex.slice(0, 16)}...)`
+  );
+  console.log(
+    `  Finalized Height/Hash: #${snapshot.finalizedBlockHeight} (${snapshot.finalizedBlockHashHex.slice(0, 16)}...)`
+  );
   console.log(
     `  Luis Testnet Account:  ${snapshot.ownerAccount.address} (onChain=${snapshot.ownerAccount.existsOnChain}, credentials=${snapshot.ownerAccount.credentialCount}, balanceMicroCCD=${snapshot.ownerAccount.balanceMicroCcd ?? "n/a"})`
   );
@@ -213,10 +259,23 @@ async function runDemo(): Promise<void> {
     `  Testnet Contracts:     CIS-8004 <12802,0>=${snapshot.contracts.cis8004Exists} (${snapshot.contracts.cis8004Name ?? "n/a"}) | CIS-8 <12801,0>=${snapshot.contracts.cis8Exists} (${snapshot.contracts.cis8Name ?? "n/a"})\n`
   );
 
-  // [2/4] Build Sentinel Fleet CIS-8004 / ERC-8004 Agent Card & CIS-8 External Key Link Proof
-  console.log("[2/4] Building CIS-8004/ERC-8004 Agent Card + CIS-8 External Key Binding ...");
-  const previewBadge = computeCis2TokenAddress(12802, 0, 42);
-  const cardBundle = buildSentinelAgentCard();
+  // [2/4] Live On-Chain Verification of Sentinel Fleet Agent #1675 (`JyP9WWZcozovMYLJWWexS`)
+  console.log(
+    `[2/4] Auditing Live Sentinel Agent #${SENTINEL_IDENTITY.agentTokenId} (${SENTINEL_IDENTITY.badgeTokenAddress}) on <12802,0> & <12801,0> ...`
+  );
+  const computedTokenAddr = computeCis2TokenAddress(12802, 0, SENTINEL_IDENTITY.agentTokenId);
+  if (computedTokenAddr !== SENTINEL_IDENTITY.badgeTokenAddress) {
+    throw new Error(
+      `CIS-2 token address mismatch: computed ${computedTokenAddr} != ${SENTINEL_IDENTITY.badgeTokenAddress}`
+    );
+  }
+  const onChainAgent = await verifier.inspectOnChainAgentRecord(
+    SENTINEL_IDENTITY.badgeTokenAddress
+  );
+  const cardBundle = buildSentinelAgentCard({
+    tokenId: SENTINEL_IDENTITY.agentTokenId,
+    badgeTokenAddress: SENTINEL_IDENTITY.badgeTokenAddress,
+  });
 
   const wellKnownDir = resolve(process.cwd(), ".well-known");
   const artifactsDir = resolve(process.cwd(), "artifacts");
@@ -224,21 +283,30 @@ async function runDemo(): Promise<void> {
   mkdirSync(artifactsDir, { recursive: true });
   writeFileSync(resolve(wellKnownDir, "agent-card.json"), cardBundle.cardJson, "utf8");
 
-  const registerTx = await verifier.buildCis8004RegisterPayload({
+  const setUriTx = await verifier.buildCis8004RegisterPayload({
     sender: SENTINEL_IDENTITY.concordiumTestnetAccount,
     agentUri: SENTINEL_IDENTITY.agentCardUri,
     metadataHashHex: cardBundle.metadataHashHex,
   });
   writeFileSync(
     resolve(artifactsDir, "cis8004-testnet-registration.json"),
-    `${JSON.stringify(registerTx, null, 2)}\n`,
+    `${JSON.stringify(
+      {
+        agentTokenId: SENTINEL_IDENTITY.agentTokenId,
+        badgeTokenAddress: SENTINEL_IDENTITY.badgeTokenAddress,
+        registrationTxHash: SENTINEL_IDENTITY.registrationTxHash,
+        registrationBlockHeight: SENTINEL_IDENTITY.registrationBlockHeight,
+        onChainAgent,
+        setAgentUriPayload: setUriTx,
+      },
+      null,
+      2
+    )}\n`,
     "utf8"
   );
 
-  // Demonstrate exact 249-byte CIS-8 canonical binding proof using an ephemeral in-memory Testnet key
-  // (discarded immediately; Luis's real 0x5236...BE11525 signs strictly via Browser Wallet).
-  const ephemeralKey = generatePrivateKey();
-  const ephemeralAccount = privateKeyToAccount(ephemeralKey);
+  // Verify CIS-8 canonical message builder in memory with ephemeral signer
+  const ephemeralAccount = privateKeyToAccount(generatePrivateKey());
   const probeSig = await ephemeralAccount.signMessage({ message: "cis8-pubkey-discovery" });
   const { uncompressedPublicKeyHex } = await recoverUncompressedPubKeyFromPersonalSign(
     "cis8-pubkey-discovery",
@@ -249,25 +317,36 @@ async function runDemo(): Promise<void> {
     concordiumAccount: SENTINEL_IDENTITY.concordiumTestnetAccount,
     externalPublicKeyHex: uncompressedPublicKeyHex,
   });
-  const cis8Sig = await ephemeralAccount.signMessage({
-    message: { raw: cis8Canonical.bytes },
-  });
-  const cis8Verified = await verifyCis8ProofAndBuildEnvelope({
+  const cis8Sig = await ephemeralAccount.signMessage({ message: { raw: cis8Canonical.bytes } });
+  await verifyCis8ProofAndBuildEnvelope({
     canonical: cis8Canonical,
     signatureHex: cis8Sig,
     expectedEvmAddress: ephemeralAccount.address,
   });
 
-  console.log(`  Owner W3C DID:         ${cardBundle.ownerDid}`);
-  console.log(`  Operational Base Addr: ${SENTINEL_IDENTITY.baseOperationalAddress}`);
-  console.log(`  Sample Token Addr #42: ${previewBadge}`);
-  console.log(`  Agent Card SHA-256:    ${cardBundle.metadataHashHex}`);
-  console.log(`  CIS-8004.register hex: ${registerTx.parameter_hex.slice(0, 48)}... (${registerTx.parameter_hex.length / 2} B)`);
-  console.log(
-    `  CIS-8 Canonical Proof: ${cis8Canonical.byteLength} bytes (${cis8Canonical.prefixUtf8}) -> EIP-191 verified (${cis8Verified.cis8RegisterEnvelope.receive_name})\n`
-  );
+  const evmMatchesSentinel =
+    onChainAgent.cis8.derivedEvmAddress?.toLowerCase() ===
+    SENTINEL_IDENTITY.baseOperationalAddress.toLowerCase();
 
-  // [3/4] Run Verified-by-Concordium x402 Testnet Payment Gate (Block Tampered vs Authorize Valid)
+  console.log(
+    `  Agent Token / Status:  #${onChainAgent.tokenId} (${onChainAgent.tokenAddress}) | status=${onChainAgent.status} | registeredAt=${onChainAgent.registeredAt ?? "n/a"}`
+  );
+  console.log(
+    `  Concordium Owner:      ${onChainAgent.ownerAccount} (DID: ${cardBundle.ownerDid})`
+  );
+  console.log(
+    `  CIS-8 <12801,0> Link:  status=${onChainAgent.cis8.registryStatus} | scheme=${onChainAgent.cis8.proofScheme} | ownerMatches=${onChainAgent.cis8.ownerMatchesAgent}`
+  );
+  console.log(
+    `  Derived Base EVM Key:  ${onChainAgent.cis8.derivedEvmAddress} (matches 0x5236...1525=${evmMatchesSentinel})`
+  );
+  console.log(`  Agent Card SHA-256:    ${cardBundle.metadataHashHex}\n`);
+
+  if (onChainAgent.status !== "Active" || !evmMatchesSentinel) {
+    throw new Error("On-chain Sentinel Agent #1675 verification failed!");
+  }
+
+  // [3/4] Run Verified-by-Concordium x402 Testnet Payment Gate
   console.log("[3/4] Testing Verified-by-Concordium x402 Testnet Gate ...");
   const auditPath = resolve(process.cwd(), "audit", "accountability-trail.jsonl");
   rmSync(auditPath, { force: true });
@@ -299,7 +378,7 @@ async function runDemo(): Promise<void> {
       ).toString("base64");
     };
 
-    // Case A: Tampered / invalid badge on Concordium Testnet -> MUST BLOCK BEFORE SIGNING x402
+    // Case A: Unverified / Tampered Badge -> BLOCKED BEFORE PAYMENT
     const blockedOutcome = await gate.executeVerifiedTestnetCall({
       targetUrl: testnetX402Url,
       requestBody: { pool_address: "0x4200000000000000000000000000000000000006" },
@@ -313,23 +392,26 @@ async function runDemo(): Promise<void> {
     console.log(`    Authorized: ${blockedOutcome.authorized} | Decision: ${blockedOutcome.decision}`);
     console.log(`    Reason:     ${blockedOutcome.reason}`);
 
-    // Case B: Verified Active Badge on Concordium Testnet -> AUTHORIZES Testnet x402 call!
-    const authorizedOutcome = await gate.executeVerifiedTestnetCall({
+    // Case B: Sentinel Fleet Official Agent #1675 (`JyP9WWZcozovMYLJWWexS`) -> AUTHORIZES x402!
+    const sentinelOutcome = await gate.executeVerifiedTestnetCall({
       targetUrl: testnetX402Url,
       requestBody: { pool_address: "0x4200000000000000000000000000000000000006" },
-      counterpartyBadgeTokenAddress: PUBLIC_TESTNET_REFERENCE_BADGES.validActiveBadge,
-      expectedCis8EvmAddress: SENTINEL_IDENTITY.baseOperationalAddress,
+      counterpartyBadgeTokenAddress: SENTINEL_IDENTITY.badgeTokenAddress,
       requireCis8WalletMatch: true,
       finalizedBlockHashHex: snapshot.finalizedBlockHashHex,
       payerTestnetSigner: signTestnetX402,
     });
     console.log(
-      `  [Case B - Verified by Concordium Badge ${PUBLIC_TESTNET_REFERENCE_BADGES.validActiveBadge}]:`
+      `  [Case B - Sentinel Official Agent #${SENTINEL_IDENTITY.agentTokenId} (${SENTINEL_IDENTITY.badgeTokenAddress})]:`
     );
     console.log(
-      `    Authorized: ${authorizedOutcome.authorized} | Decision: ${authorizedOutcome.decision} | HTTP ${authorizedOutcome.httpStatus}`
+      `    Authorized: ${sentinelOutcome.authorized} | Decision: ${sentinelOutcome.decision} | HTTP ${sentinelOutcome.httpStatus}`
     );
-    console.log(`    Verdict:    ${JSON.stringify(authorizedOutcome.responseBody)}`);
+    console.log(`    Verdict:    ${JSON.stringify(sentinelOutcome.responseBody)}`);
+
+    if (blockedOutcome.authorized || !sentinelOutcome.authorized) {
+      throw new Error("Gate enforcement did not match expected Testnet policy!");
+    }
   } finally {
     await new Promise<void>((resolveClose) => server.close(() => resolveClose()));
   }
@@ -344,7 +426,7 @@ async function runDemo(): Promise<void> {
     throw new Error("Accountability trail integrity check failed!");
   }
 
-  console.log("\n[SUCCESS] Concordium Testnet Trusted Agent E2E Demo completed with 0 errors.");
+  console.log("\n[SUCCESS] Sentinel Agent #1675 Live Concordium Testnet Demo completed with 0 errors.");
 }
 
 runDemo().catch((err: unknown) => {

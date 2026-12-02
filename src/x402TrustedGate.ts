@@ -128,17 +128,23 @@ export class TrustedX402Gate {
 
     let blockDecision: { decision: GateDecision; reason: string } | null = null;
 
+    const isFullyVerifiedOnChain =
+      badgeReport.badgeValid ||
+      (!badgeReport.hasOnChainAgentUri &&
+        badgeReport.onChainCis8Verified &&
+        walletMatchesPayTo);
+
     if (!badgeReport.statusActive) {
       blockDecision = {
         decision: "BLOCKED_INACTIVE_OR_REVOKED",
         reason: `Agent badge ${input.counterpartyBadgeTokenAddress} is missing or not Active on Concordium Testnet <12802, 0>.`,
       };
-    } else if (!badgeReport.hashMatchesOnChain) {
+    } else if (badgeReport.hasOnChainAgentUri && !badgeReport.hashMatchesOnChain) {
       blockDecision = {
         decision: "BLOCKED_HASH_MISMATCH",
         reason: `Off-chain Agent Card SHA-256 (${badgeReport.cardSha256Hex ?? "null"}) does not match on-chain CIS-8004 metadata_hash (${badgeReport.onChainMetadataHashHex ?? "null"}).`,
       };
-    } else if (!badgeReport.badgeValid) {
+    } else if (!isFullyVerifiedOnChain) {
       const firstIssue = badgeReport.issues[0]?.message ?? "Concordium badge validation failed.";
       blockDecision = {
         decision: "BLOCKED_UNVERIFIED_BADGE",

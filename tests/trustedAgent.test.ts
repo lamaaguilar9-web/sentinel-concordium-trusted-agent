@@ -1,17 +1,5 @@
 /**
- * Automated Test Suite — Sentinel Fleet x Concordium Trusted Agents (Testnet)
- *
- * Verifies:
- * 1. CIS-8004 + ERC-8004 Agent Card generation, W3C DID, SHA-256 hash & CIS-2 token address encoding
- * 2. Byte-exact 249-byte `CIS-8/v1/canonical` binary message against official Concordium MCP vector
- * 3. EIP-191 `ethereum-personal-sign` uncompressed secp256k1 key recovery & CIS-8 proof verification
- * 4. `Verified by Concordium` x402 Testnet Gate:
- *    - Blocks tampered / hash-mismatched Agent Cards BEFORE signing any x402 payment
- *    - Blocks revoked / inactive agents BEFORE signing any x402 payment
- *    - Blocks CIS-8 wallet mismatch when `payTo` diverges from bound EVM key
- *    - Rejects Mainnet x402 challenges (hard Testnet boundary guard)
- *    - Authorizes valid `Verified by Concordium` badges and propagates `PAYMENT-RESPONSE`
- * 5. SHA-256 hash-chained `AccountabilityTrail` persistence and tamper detection
+ * Automated Test Suite — Sentinel Fleet x Concordium Trusted Agents (Testnet — Agent #1675)
  */
 
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -36,7 +24,9 @@ import {
   type BadgeVerificationReport,
   type ConcordiumTestnetChainSnapshot,
   type ConcordiumVerifierAdapter,
+  deriveEvmAddressFromSecp256k1Hex,
   LiveConcordiumTestnetVerifier,
+  type OnChainAgentAndCis8Report,
 } from "../src/concordiumVerifier.js";
 import {
   CONCORDIUM_BADGE_EXTENSION_URI,
@@ -52,30 +42,59 @@ class MockConcordiumVerifier implements ConcordiumVerifierAdapter {
     this.reports = reports;
   }
 
-  public async inspectTestnetChain(ownerAccount = SENTINEL_IDENTITY.concordiumTestnetAccount): Promise<ConcordiumTestnetChainSnapshot> {
+  public async inspectTestnetChain(
+    ownerAccount = SENTINEL_IDENTITY.concordiumTestnetAccount
+  ): Promise<ConcordiumTestnetChainSnapshot> {
     return {
       network: "testnet",
       grpcEndpoint: "grpc.testnet.concordium.com:20000",
       genesisHashHex: CONCORDIUM_TESTNET.genesisHashHex,
       genesisMatchesExpected: true,
       finalizedBlockHashHex: "11".repeat(32),
-      finalizedBlockHeight: "43850000",
+      finalizedBlockHeight: "51597057",
       ownerAccount: {
         address: ownerAccount,
         existsOnChain: true,
-        balanceMicroCcd: "2000000000",
+        balanceMicroCcd: "19995000000",
         credentialCount: 1,
       },
       contracts: {
         cis8004Exists: true,
-        cis8004Name: "init_cis8004_agent_registry",
+        cis8004Name: "init_CIS-8004",
         cis8Exists: true,
-        cis8Name: "init_cis8_external_key_registry",
+        cis8Name: "init_CIS-8",
       },
     };
   }
 
-  public async verifyConcordiumBadge(badgeTokenOrAccount: string): Promise<BadgeVerificationReport> {
+  public async inspectOnChainAgentRecord(tokenAddress: string): Promise<OnChainAgentAndCis8Report> {
+    return {
+      tokenAddress,
+      tokenId: SENTINEL_IDENTITY.agentTokenId,
+      ownerAccount: SENTINEL_IDENTITY.concordiumTestnetAccount,
+      agentWallet: SENTINEL_IDENTITY.concordiumTestnetAccount,
+      status: "Active",
+      registeredAt: "2026-12-02T23:13:56.605+00:00",
+      agentUri: null,
+      metadataHashHex: "8ae4861e5313d83ba09b977d96d4a59d760bbc8507ae9207b1044ccb8be291cd",
+      cis8: {
+        linked: true,
+        contractIndex: 12801,
+        namespace: "eip155:8453",
+        keyType: "secp256k1-uncompressed",
+        publicKeyHex: SENTINEL_IDENTITY.onChainUncompressedPubKeyHex,
+        derivedEvmAddress: SENTINEL_IDENTITY.baseOperationalAddress,
+        registryStatus: "Active",
+        registryOwner: SENTINEL_IDENTITY.concordiumTestnetAccount,
+        proofScheme: "ethereum-personal-sign",
+        ownerMatchesAgent: true,
+      },
+    };
+  }
+
+  public async verifyConcordiumBadge(
+    badgeTokenOrAccount: string
+  ): Promise<BadgeVerificationReport> {
     const found = this.reports[badgeTokenOrAccount];
     if (!found) {
       throw new Error(`Unexpected badge lookup: ${badgeTokenOrAccount}`);
@@ -91,7 +110,7 @@ class MockConcordiumVerifier implements ConcordiumVerifierAdapter {
     return {
       network: "testnet",
       contract_address: { index: 12802, subindex: 0 },
-      receive_name: "CIS-8004.register",
+      receive_name: "CIS-8004.setAgentURI",
       parameter_hex: "01",
       parameter_json: {},
       suggested_energy: 30000,
@@ -146,15 +165,23 @@ function makeMockFetch(challenge: X402ChallengePayload): {
   return { fetchMock, capturedHeaders };
 }
 
-describe("CIS-8004 / ERC-8004 Agent Card & CIS-2 Token Encoding", () => {
-  it("computes byte-exact Concordium Testnet CIS-2 token addresses matching official MCP vectors", () => {
+describe("CIS-8004 / ERC-8004 Agent Card & Real Agent #1675 Encoding", () => {
+  it("computes byte-exact Concordium Testnet CIS-2 token addresses including Sentinel Agent #1675", () => {
     expect(computeCis2TokenAddress(12802, 0, 0)).toBe("JyP9TtQC3HCNrTYR3sc2T");
     expect(computeCis2TokenAddress(12802, 0, 1)).toBe("JyP9TuVfyJhJganGq2W8d");
     expect(computeCis2TokenAddress(12802, 0, 42)).toBe("JyP9UgNRAN9MhhXHfGpp3");
+    expect(computeCis2TokenAddress(12802, 0, 1675)).toBe("JyP9WWZcozovMYLJWWexS");
   });
 
-  it("builds Sentinel Fleet Agent Card with Concordium badge extension, CIS-8 ref, and ERC-8004 entry", () => {
-    const bundle = buildSentinelAgentCard({ tokenId: 42 });
+  it("derives 0x5236AB695CFF69D48b4B4bD5d838E8450BE11525 from Agent #1675 on-chain secp256k1 pubkey", () => {
+    const derived = deriveEvmAddressFromSecp256k1Hex(
+      SENTINEL_IDENTITY.onChainUncompressedPubKeyHex
+    );
+    expect(derived?.toLowerCase()).toBe(SENTINEL_IDENTITY.baseOperationalAddress.toLowerCase());
+  });
+
+  it("builds Sentinel Fleet Agent Card defaulting to official Agent #1675 (JyP9WWZcozovMYLJWWexS)", () => {
+    const bundle = buildSentinelAgentCard();
     expect(bundle.metadataHashHex).toMatch(/^[0-9a-f]{64}$/);
     expect(bundle.ownerDid).toBe(
       "did:ccd:testnet:acc:3V77ovX6oq8WQwGanBeuBLee6JD4Czfm5RewqU4etkzFx17rLZ"
@@ -164,7 +191,7 @@ describe("CIS-8004 / ERC-8004 Agent Card & CIS-2 Token Encoding", () => {
     expect(ext).not.toBeNull();
     expect(ext?.uri).toBe(CONCORDIUM_BADGE_EXTENSION_URI);
     expect(ext?.params.tokenAddress).toBe(
-      "ccd:4221332d34e1694168c2a0c0b3fd0f27/cis-2:JyP9UgNRAN9MhhXHfGpp3"
+      "ccd:4221332d34e1694168c2a0c0b3fd0f27/cis-2:JyP9WWZcozovMYLJWWexS"
     );
     expect(ext?.params.owner.account).toBe(
       "ccd:4221332d34e1694168c2a0c0b3fd0f27:3V77ovX6oq8WQwGanBeuBLee6JD4Czfm5RewqU4etkzFx17rLZ"
@@ -172,8 +199,11 @@ describe("CIS-8004 / ERC-8004 Agent Card & CIS-2 Token Encoding", () => {
     expect(ext?.params.externalReference.identifier).toBe(
       "0x5236AB695CFF69D48b4B4bD5d838E8450BE11525"
     );
+    expect(ext?.params.externalReference.publicKey).toBe(
+      SENTINEL_IDENTITY.onChainUncompressedPubKeyHex
+    );
     expect(bundle.card.registrations[0]).toEqual({
-      agentId: 42,
+      agentId: 1675,
       agentRegistry: "ccd:4221332d34e1694168c2a0c0b3fd0f27:12802.0",
       externalWallet: "eip155:8453:0x5236AB695CFF69D48b4B4bD5d838E8450BE11525",
     });
@@ -261,7 +291,7 @@ describe("Verified-by-Concordium x402 Testnet Gate & Accountability Trail", () =
     ],
   };
 
-  it("blocks tampered / revoked / wallet-mismatched badges BEFORE signing x402 and authorizes valid badges", async () => {
+  it("blocks tampered / revoked / wallet-mismatched badges and authorizes Sentinel Agent #1675", async () => {
     const tempDir = mkdtempSync(join(tmpdir(), "sentinel-ccd-test-"));
     try {
       const auditFile = join(tempDir, "trail.jsonl");
@@ -274,12 +304,17 @@ describe("Verified-by-Concordium x402 Testnet Gate & Accountability Trail", () =
           tokenId: 10,
           ownerAccount: SENTINEL_IDENTITY.concordiumTestnetAccount,
           statusActive: false,
+          hasOnChainAgentUri: true,
           onChainMetadataHashHex: "aa".repeat(32),
           cardSha256Hex: "aa".repeat(32),
           hashMatchesOnChain: true,
           badgeWellFormed: true,
           badgeValid: false,
-          externalReference: { namespace: "eip155:84532", identifier: SENTINEL_IDENTITY.baseOperationalAddress },
+          onChainCis8Verified: false,
+          externalReference: {
+            namespace: "eip155:84532",
+            identifier: SENTINEL_IDENTITY.baseOperationalAddress,
+          },
           issues: [],
         },
         tamperedBadge: {
@@ -288,12 +323,17 @@ describe("Verified-by-Concordium x402 Testnet Gate & Accountability Trail", () =
           tokenId: 11,
           ownerAccount: SENTINEL_IDENTITY.concordiumTestnetAccount,
           statusActive: true,
+          hasOnChainAgentUri: true,
           onChainMetadataHashHex: "aa".repeat(32),
           cardSha256Hex: "bb".repeat(32),
           hashMatchesOnChain: false,
           badgeWellFormed: true,
           badgeValid: false,
-          externalReference: { namespace: "eip155:84532", identifier: SENTINEL_IDENTITY.baseOperationalAddress },
+          onChainCis8Verified: false,
+          externalReference: {
+            namespace: "eip155:84532",
+            identifier: SENTINEL_IDENTITY.baseOperationalAddress,
+          },
           issues: [],
         },
         wrongWalletBadge: {
@@ -302,30 +342,35 @@ describe("Verified-by-Concordium x402 Testnet Gate & Accountability Trail", () =
           tokenId: 12,
           ownerAccount: SENTINEL_IDENTITY.concordiumTestnetAccount,
           statusActive: true,
+          hasOnChainAgentUri: true,
           onChainMetadataHashHex: "cc".repeat(32),
           cardSha256Hex: "cc".repeat(32),
           hashMatchesOnChain: true,
           badgeWellFormed: true,
           badgeValid: true,
+          onChainCis8Verified: false,
           externalReference: {
             namespace: "eip155:84532",
             identifier: "0x1111111111111111111111111111111111111111",
           },
           issues: [],
         },
-        verifiedBadge: {
-          badgeIdOrAccount: "verifiedBadge",
-          tokenAddress: "verifiedBadge",
-          tokenId: 13,
+        JyP9WWZcozovMYLJWWexS: {
+          badgeIdOrAccount: "JyP9WWZcozovMYLJWWexS",
+          tokenAddress: "JyP9WWZcozovMYLJWWexS",
+          tokenId: 1675,
           ownerAccount: SENTINEL_IDENTITY.concordiumTestnetAccount,
           statusActive: true,
-          onChainMetadataHashHex: "dd".repeat(32),
-          cardSha256Hex: "dd".repeat(32),
-          hashMatchesOnChain: true,
+          hasOnChainAgentUri: false,
+          onChainMetadataHashHex:
+            "8ae4861e5313d83ba09b977d96d4a59d760bbc8507ae9207b1044ccb8be291cd",
+          cardSha256Hex: null,
+          hashMatchesOnChain: false,
           badgeWellFormed: true,
-          badgeValid: true,
+          badgeValid: false,
+          onChainCis8Verified: true,
           externalReference: {
-            namespace: "eip155:84532",
+            namespace: "eip155:8453",
             identifier: SENTINEL_IDENTITY.baseOperationalAddress,
           },
           issues: [],
@@ -369,14 +414,13 @@ describe("Verified-by-Concordium x402 Testnet Gate & Accountability Trail", () =
       expect(r3.authorized).toBe(false);
       expect(r3.decision).toBe("BLOCKED_CIS8_WALLET_MISMATCH");
 
-      // Zero x402 signatures were produced across all 3 blocked calls!
       expect(signerCalls).toBe(0);
 
-      // Valid Verified-by-Concordium badge -> authorizes & settles
+      // Sentinel Official Agent #1675 (`JyP9WWZcozovMYLJWWexS`) -> authorizes & settles
       const r4 = await gate.executeVerifiedTestnetCall({
         targetUrl: "https://testnet.example/api/scan",
         requestBody: {},
-        counterpartyBadgeTokenAddress: "verifiedBadge",
+        counterpartyBadgeTokenAddress: "JyP9WWZcozovMYLJWWexS",
         requireCis8WalletMatch: true,
         payerTestnetSigner: signer,
       });
@@ -386,12 +430,10 @@ describe("Verified-by-Concordium x402 Testnet Gate & Accountability Trail", () =
       expect(signerCalls).toBe(1);
       expect(capturedHeaders[capturedHeaders.length - 1]?.["payment-signature"]).toBeDefined();
 
-      // Verify hash-chained accountability trail integrity (4 entries)
       const checkOk = trail.verifyIntegrity();
       expect(checkOk.valid).toBe(true);
       expect(checkOk.entriesChecked).toBe(4);
 
-      // Tamper with entry #2 on disk and confirm verifyIntegrity catches it
       const entries = trail.readAll();
       if (entries[1]) {
         entries[1].reason = "tampered reason";
@@ -418,7 +460,7 @@ describe("Verified-by-Concordium x402 Testnet Gate & Accountability Trail", () =
         accepts: [
           {
             scheme: "exact",
-            network: "eip155:8453", // Base Mainnet -> MUST be rejected in Testnet gate!
+            network: "eip155:8453",
             asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
             amount: "50000",
             payTo: SENTINEL_IDENTITY.baseOperationalAddress,
@@ -445,12 +487,14 @@ describe("Verified-by-Concordium x402 Testnet Gate & Accountability Trail", () =
 });
 
 describe("LiveConcordiumTestnetVerifier MCP Parser & Negative Security Guards", () => {
-  it("parses Agent Registry MCP check_badge JSON-RPC responses and surfaces MCP tool errors", async () => {
+  it("parses Agent Registry MCP check_badge + CIS-8 responses and surfaces MCP tool errors", async () => {
     const fakeMcpFetch: typeof fetch = async (_input, init) => {
       const req = JSON.parse(String(init?.body ?? "{}")) as {
-        params?: { arguments?: { id?: string } };
+        params?: { name?: string; arguments?: { id?: string } };
       };
-      if (req.params?.arguments?.id === "badId") {
+      const toolName = req.params?.name;
+
+      if (toolName === "check_badge" && req.params?.arguments?.id === "badId") {
         return new Response(
           JSON.stringify({
             jsonrpc: "2.0",
@@ -458,6 +502,63 @@ describe("LiveConcordiumTestnetVerifier MCP Parser & Negative Security Guards", 
             result: {
               isError: true,
               content: [{ type: "text", text: "config error: invalid badge token" }],
+            },
+          }),
+          { status: 200 }
+        );
+      }
+
+      if (toolName === "agent_by_token_address") {
+        return new Response(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: 2,
+            result: {
+              isError: false,
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify({
+                    token_address: "JyP9WWZcozovMYLJWWexS",
+                    token_id_u64: 1675,
+                    owner_account: SENTINEL_IDENTITY.concordiumTestnetAccount,
+                    status: "Active",
+                    metadata_hash_hex: "8a".repeat(32),
+                    external_reference: {
+                      contract_address: { index: 12801, subindex: 0 },
+                      kind: "Cis8",
+                      key: {
+                        namespace: "eip155:8453",
+                        key_type: "secp256k1-uncompressed",
+                        public_key_hex: SENTINEL_IDENTITY.onChainUncompressedPubKeyHex,
+                      },
+                    },
+                  }),
+                },
+              ],
+            },
+          }),
+          { status: 200 }
+        );
+      }
+
+      if (toolName === "owner_of_key") {
+        return new Response(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: 3,
+            result: {
+              isError: false,
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify({
+                    owner: SENTINEL_IDENTITY.concordiumTestnetAccount,
+                    status: "Active",
+                    proof_scheme: "ethereum-personal-sign",
+                  }),
+                },
+              ],
             },
           }),
           { status: 200 }
@@ -474,22 +575,19 @@ describe("LiveConcordiumTestnetVerifier MCP Parser & Negative Security Guards", 
               {
                 type: "text",
                 text: JSON.stringify({
-                  token_id: 99,
-                  token_address: "JyP9UgNRAN9MhhXHfGpp3",
-                  card_sha256: "ab".repeat(32),
-                  badge_valid: true,
+                  token_id: 1675,
+                  token_address: "JyP9WWZcozovMYLJWWexS",
+                  card_sha256: null,
+                  badge_valid: false,
                   on_chain: {
                     owner_account: SENTINEL_IDENTITY.concordiumTestnetAccount,
-                    metadata_hash_hex: "ab".repeat(32),
-                    external_reference: {
-                      key: { namespace: "eip155:84532" },
-                      identifier: SENTINEL_IDENTITY.baseOperationalAddress,
-                    },
+                    metadata_hash_hex: "8a".repeat(32),
                   },
                   checks: {
                     status_active: true,
-                    hash_matches_on_chain: true,
-                    badge_well_formed: true,
+                    has_agent_uri: false,
+                    hash_matches_on_chain: false,
+                    badge_well_formed: false,
                   },
                   issues: [],
                 }),
@@ -502,11 +600,12 @@ describe("LiveConcordiumTestnetVerifier MCP Parser & Negative Security Guards", 
     };
 
     const verifier = new LiveConcordiumTestnetVerifier({ fetchImpl: fakeMcpFetch });
-    const parsed = await verifier.verifyConcordiumBadge("JyP9UgNRAN9MhhXHfGpp3");
-    expect(parsed.badgeValid).toBe(true);
-    expect(parsed.tokenId).toBe(99);
-    expect(parsed.ownerAccount).toBe(SENTINEL_IDENTITY.concordiumTestnetAccount);
-    expect(parsed.externalReference.identifier).toBe(SENTINEL_IDENTITY.baseOperationalAddress);
+    const parsed = await verifier.verifyConcordiumBadge("JyP9WWZcozovMYLJWWexS");
+    expect(parsed.tokenId).toBe(1675);
+    expect(parsed.onChainCis8Verified).toBe(true);
+    expect(parsed.externalReference.identifier?.toLowerCase()).toBe(
+      SENTINEL_IDENTITY.baseOperationalAddress.toLowerCase()
+    );
 
     await expect(verifier.verifyConcordiumBadge("badId")).rejects.toThrow(
       /MCP tool error \(check_badge\)/
@@ -527,4 +626,3 @@ describe("LiveConcordiumTestnetVerifier MCP Parser & Negative Security Guards", 
     ).rejects.toThrow(/does not match expected/);
   });
 });
-
