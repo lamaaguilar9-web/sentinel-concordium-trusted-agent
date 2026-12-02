@@ -1,0 +1,60 @@
+{
+  "network": "testnet",
+  "contract_address": {
+    "index": 12802,
+    "subindex": 0
+  },
+  "receive_name": "CIS-8004.register",
+  "parameter_json": {
+    "agent_uri": {
+      "Some": [
+        "https://sentinelfleet.tech/.well-known/agent-card.json"
+      ]
+    },
+    "metadata_hash": {
+      "Some": [
+        [
+          24,
+          55,
+          161,
+          196,
+          14,
+          167,
+          209,
+          174,
+          20,
+          254,
+          26,
+          57,
+          178,
+          149,
+          221,
+          58,
+          212,
+          9,
+          58,
+          49,
+          113,
+          12,
+          68,
+          175,
+          77,
+          93,
+          1,
+          250,
+          84,
+          144,
+          165,
+          163
+        ]
+      ]
+    },
+    "external_reference": {
+      "None": []
+    },
+    "initial_metadata": []
+  },
+  "parameter_hex": "013600000068747470733a2f2f73656e74696e656c666c6565742e746563682f2e77656c6c2d6b6e6f776e2f6167656e742d636172642e6a736f6e011837a1c40ea7d1ae14fe1a39b295dd3ad4093a31710c44af4d5d01fa5490a5a30000000000",
+  "suggested_energy": 30000,
+  "sender": "3V77ovX6oq8WQwGanBeuBLee6JD4Czfm5RewqU4etkzFx17rLZ"
+}

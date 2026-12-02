@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sentinel Fleet — Concordium Testnet CIS-8004 &amp; CIS-8 Browser Signer</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1020;
+      --panel: #131b33;
+      --border: #26345e;
+      --accent: #35d0ba;
+      --text: #e7eefc;
+      --muted: #98a8cc;
+    }
+    body {
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      max-width: 900px;
+      margin: 2rem auto;
+      padding: 0 1.25rem;
+      line-height: 1.5;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 1.25rem;
+    }
+    h1 { font-size: 1.45rem; margin-top: 0; color: var(--accent); }
+    h2 { font-size: 1.08rem; margin-top: 0; }
+    code, pre {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      background: #080c18;
+      border-radius: 6px;
+    }
+    code { padding: 0.15rem 0.35rem; font-size: 0.88rem; }
+    pre {
+      padding: 0.85rem;
+      overflow-x: auto;
+      font-size: 0.82rem;
+      border: 1px solid var(--border);
+    }
+    button {
+      background: var(--accent);
+      color: #06121c;
+      font-weight: 700;
+      border: none;
+      border-radius: 8px;
+      padding: 0.6rem 1rem;
+      cursor: pointer;
+      margin-right: 0.5rem;
+      margin-top: 0.5rem;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .muted { color: var(--muted); font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Sentinel Fleet — Concordium Testnet Browser Signer (Zero Private Keys)</h1>
+    <p class="muted">
+      All signatures execute strictly inside your browser extensions (<strong>Concordium Wallet for Web</strong> on Testnet &amp;
+      <strong>MetaMask / Rabby</strong>). Private keys and seed phrases never leave your wallet extensions.
+    </p>
+    <div>
+      <strong>Concordium Testnet Account:</strong> <code id="ccdAcc">loading...</code><br />
+      <strong>Sentinel Base Operational Key:</strong> <code id="evmAcc">loading...</code><br />
+      <strong>Agent Card SHA-256 (metadata_hash):</strong> <code id="cardHash">loading...</code>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Step 1 — Sign CIS-8004 Agent Registration on Concordium Testnet (&lt;12802, 0&gt;)</h2>
+    <p class="muted">
+      Mints your CIS-8004 Agent NFT to your Concordium Testnet account and anchors your Agent Card SHA-256 on-chain.
+    </p>
+    <button id="btnRegister8004">Connect Concordium Wallet &amp; Sign CIS-8004.register</button>
+    <pre id="out8004">Waiting for Concordium Browser Wallet...</pre>
+  </div>
+
+  <div class="card">
+    <h2>Step 2 — Bind Base Operational Key via CIS-8 (&lt;12801, 0&gt;)</h2>
+    <p class="muted">
+      Recovers your uncompressed 65-byte secp256k1 public key via EIP-191 <code>personal_sign</code>, signs the canonical
+      249-byte <code>CIS-8/v1/canonical</code> message, and submits <code>CIS-8.registerExternalKey</code> via Concordium Wallet.
+    </p>
+    <button id="btnLinkCis8">Sign Proof in EVM Wallet &amp; Submit CIS-8 on Concordium Testnet</button>
+    <pre id="outCis8">Waiting for wallet interaction...</pre>
+  </div>
+
+  <script>
+    let cfg = null;
+
+    async function loadConfig() {
+      const r = await fetch("/api/config");
+      cfg = await r.json();
+      document.getElementById("ccdAcc").textContent = cfg.concordiumAccount;
+      document.getElementById("evmAcc").textContent = cfg.baseAddress;
+      document.getElementById("cardHash").textContent = cfg.metadataHashHex;
+    }
+
+    document.getElementById("btnRegister8004").addEventListener("click", async () => {
+      const out = document.getElementById("out8004");
+      try {
+        if (!window.concordium) {
+          throw new Error("Concordium Browser Wallet extension not detected in this browser profile.");
+        }
+        out.textContent = "Connecting to Concordium Browser Wallet (ensure network is set to Testnet)...";
+        const provider = window.concordium;
+        const account = await provider.connect();
+        out.textContent = "Building wire-hex CIS-8004.register payload via Concordium Agent Registry MCP...";
+        const buildRes = await fetch("/api/build-cis8004-register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sender: account }),
+        });
+        const txSpec = await buildRes.json();
+        if (txSpec.error) throw new Error(txSpec.error);
+
+        const txHash = await provider.sendTransaction(
+          account,
+          "Update",
+          {
+            amount: { microCcdAmount: "0" },
+            address: { index: BigInt(txSpec.contract_address.index), subindex: BigInt(txSpec.contract_address.subindex) },
+            receiveName: txSpec.receive_name,
+            maxContractExecutionEnergy: BigInt(txSpec.suggested_energy || 30000),
+          },
+          txSpec.parameter_json,
+          txSpec.schema_base64 || undefined
+        );
+        out.textContent = JSON.stringify({
+          status: "SUBMITTED_TO_CONCORDIUM_TESTNET",
+          account,
+          txHash,
+          explorerUrl: "https://testnet.ccdscan.io/?dcount=1&dentity=transaction&dhash=" + txHash,
+        }, null, 2);
+      } catch (err) {
+        out.textContent = "Note / Error: " + (err && err.message ? err.message : String(err)) +
+          "\n\nTip: You can also submit directly on https://agent-registry.concordium.com (Testnet mode) using your generated .well-known/agent-card.json!";
+      }
+    });
+
+    document.getElementById("btnLinkCis8").addEventListener("click", async () => {
+      const out = document.getElementById("outCis8");
+      try {
+        if (!window.ethereum) {
+          throw new Error("EVM wallet extension (MetaMask / Rabby) not detected.");
+        }
+        if (!window.concordium) {
+          throw new Error("Concordium Browser Wallet extension not detected.");
+        }
+        const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
+        const evmAddr = accounts[0];
+        const probeMsg = "Sentinel Fleet CIS-8 Public Key Discovery (" + cfg.concordiumAccount + ")";
+        const probeHex = "0x" + Array.from(new TextEncoder().encode(probeMsg)).map(b => b.toString(16).padStart(2, "0")).join("");
+        const probeSig = await window.ethereum.request({
+          method: "personal_sign",
+          params: [probeHex, evmAddr],
+        });
+
+        const canonRes = await fetch("/api/prepare-cis8-canonical", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ probeMessage: probeMsg, probeSignature: probeSig, evmAddress: evmAddr }),
+        });
+        const canon = await canonRes.json();
+        if (canon.error) throw new Error(canon.error);
+
+        const canonicalSig = await window.ethereum.request({
+          method: "personal_sign",
+          params: ["0x" + canon.bytesHex, evmAddr],
+        });
+
+        const regRes = await fetch("/api/build-cis8-register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            uncompressedPublicKeyHex: canon.uncompressedPublicKeyHex,
+            signatureHex: canonicalSig,
+            evmAddress: evmAddr,
+          }),
+        });
+        const cis8Tx = await regRes.json();
+        if (cis8Tx.error) throw new Error(cis8Tx.error);
+
+        out.textContent = JSON.stringify({
+          status: "CIS8_PROOF_VERIFIED_READY_FOR_CONCORDIUM_WALLET",
+          recoveredEvmAddress: evmAddr,
+          uncompressedPublicKeyHex: canon.uncompressedPublicKeyHex,
+          cis8RegisterPayload: cis8Tx,
+        }, null, 2);
+      } catch (err) {
+        out.textContent = "Error: " + (err && err.message ? err.message : String(err));
+      }
+    });
+
+    loadConfig();
+  </script>
+</body>
+</html>

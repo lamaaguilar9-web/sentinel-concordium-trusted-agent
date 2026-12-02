@@ -1,0 +1,120 @@
+{
+  "schemaVersion": "1.0",
+  "name": "Sentinel Fleet — Multi-Chain DeFi Invariant & Risk Guard",
+  "description": "Deterministic read-only DeFi conservation-law invariant shields, oracle divergence circuit breakers, ERC-4626 solvency audits, and non-broadcasting preflight simulation anchored to Concordium ZKP accountability (CIS-8004 + CIS-8).",
+  "url": "https://sentinelfleet.tech/.well-known/agent-card.json",
+  "version": "2.3.0",
+  "provider": {
+    "organization": "Sentinel Fleet Technologies",
+    "url": "https://sentinelfleet.tech"
+  },
+  "documentationUrl": "https://api.sentinelfleet.tech/llms.txt",
+  "defaultInputModes": [
+    "application/json",
+    "text/markdown"
+  ],
+  "defaultOutputModes": [
+    "application/json",
+    "text/markdown"
+  ],
+  "authentication": {
+    "schemes": [
+      "x402"
+    ]
+  },
+  "skills": [
+    {
+      "id": "invariant_shield_scan",
+      "name": "AMM Conservation-Law Invariant Shield",
+      "description": "Deterministic Decimal(78) constant-product (x*y=k) reserve drift and manipulation check.",
+      "tags": [
+        "defi",
+        "invariant",
+        "amm",
+        "x402",
+        "concordium-verified"
+      ]
+    },
+    {
+      "id": "oracle_divergence_circuit_breaker",
+      "name": "Oracle vs. DEX Spot Divergence Circuit Breaker",
+      "description": "Evaluates basis-point divergence (default 300 bps) between spot reserves and reference feeds.",
+      "tags": [
+        "defi",
+        "oracle",
+        "circuit-breaker",
+        "x402"
+      ]
+    },
+    {
+      "id": "erc4626_vault_solvency",
+      "name": "ERC-4626 Share-Inflation & Solvency Audit",
+      "description": "Audits totalAssets(), totalSupply(), and convertToAssets() for donation/inflation attacks.",
+      "tags": [
+        "defi",
+        "erc4626",
+        "solvency",
+        "x402"
+      ]
+    },
+    {
+      "id": "tx_preflight_simulation",
+      "name": "Non-Broadcasting Multi-Chain Preflight Simulator",
+      "description": "Read-only transaction simulation decoding revert reasons and authority mutations without signing.",
+      "tags": [
+        "simulation",
+        "preflight",
+        "security",
+        "x402"
+      ]
+    }
+  ],
+  "capabilities": {
+    "streaming": false,
+    "pushNotifications": false,
+    "extensions": [
+      {
+        "uri": "https://docs.concordium.com/a2a-extensions/concordium-badge/v1",
+        "description": "Verified by Concordium badge — on-chain agent identity in a CIS-8004 registry",
+        "required": false,
+        "params": {
+          "tokenAddress": null,
+          "owner": {
+            "account": "ccd:4221332d34e1694168c2a0c0b3fd0f27:3V77ovX6oq8WQwGanBeuBLee6JD4Czfm5RewqU4etkzFx17rLZ",
+            "did": "did:ccd:testnet:acc:3V77ovX6oq8WQwGanBeuBLee6JD4Czfm5RewqU4etkzFx17rLZ"
+          },
+          "agentWallet": "ccd:4221332d34e1694168c2a0c0b3fd0f27:3V77ovX6oq8WQwGanBeuBLee6JD4Czfm5RewqU4etkzFx17rLZ",
+          "contracts": {
+            "cis8004": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12802.0",
+            "cis8": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12801.0"
+          },
+          "externalReference": {
+            "kind": "Cis8",
+            "namespace": "eip155:8453",
+            "identifier": "0x5236AB695CFF69D48b4B4bD5d838E8450BE11525",
+            "contractAddress": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12801.0"
+          },
+          "services": {
+            "x402TestnetNamespace": "eip155:84532",
+            "x402RecipientEvm": "0x5236AB695CFF69D48b4B4bD5d838E8450BE11525",
+            "mcpDiscovery": "https://api.sentinelfleet.tech/llms.txt"
+          },
+          "verify": "Resolve tokenAddress via CIS-8004 agent_of; confirm owner + status=Active + card SHA-256 == metadata_hash + CIS-8 externalReference.",
+          "verification": {
+            "service": "Concordium Agent Registry",
+            "verifyUrl": "https://agent-registry-mcp.concordium.com/v1/badge-check/3V77ovX6oq8WQwGanBeuBLee6JD4Czfm5RewqU4etkzFx17rLZ?network=testnet",
+            "mcp": "https://agent-registry-mcp.concordium.com/mcp",
+            "docs": "https://docs.concordium.com/en/mainnet/technical-reference/agent-registry/concordium-badge.html"
+          }
+        }
+      }
+    ]
+  },
+  "registrations": [
+    {
+      "agentId": null,
+      "agentRegistry": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12802.0",
+      "externalWallet": "eip155:8453:0x5236AB695CFF69D48b4B4bD5d838E8450BE11525"
+    }
+  ]
+}
