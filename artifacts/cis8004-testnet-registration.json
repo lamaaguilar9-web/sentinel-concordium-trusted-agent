@@ -1,31 +1,26 @@
 {
+  "generatedAtIso": "2026-12-03T21:15:24.208Z",
+  "network": "testnet",
   "agentTokenId": 1675,
   "badgeTokenAddress": "JyP9WWZcozovMYLJWWexS",
+  "concordiumOwnerAccount": "3V77ovX6oq8WQwGanBeuBLee6JD4Czfm5RewqU4etkzFx17rLZ",
+  "ownerDid": "did:ccd:testnet:acc:3V77ovX6oq8WQwGanBeuBLee6JD4Czfm5RewqU4etkzFx17rLZ",
+  "baseOperationalAddress": "0x5236AB695CFF69D48b4B4bD5d838E8450BE11525",
   "registrationTxHash": "52878e820c5123c7388e2667af166d582281d9510bd018d14c7dec130b39140f",
   "registrationBlockHeight": 51597057,
-  "onChainAgent": {
-    "tokenAddress": "JyP9WWZcozovMYLJWWexS",
-    "tokenId": 1675,
-    "ownerAccount": "3V77ovX6oq8WQwGanBeuBLee6JD4Czfm5RewqU4etkzFx17rLZ",
-    "agentWallet": "3V77ovX6oq8WQwGanBeuBLee6JD4Czfm5RewqU4etkzFx17rLZ",
-    "status": "Active",
-    "registeredAt": "2026-12-02T23:13:56.605+00:00",
-    "agentUri": null,
-    "metadataHashHex": "8ae4861e5313d83ba09b977d96d4a59d760bbc8507ae9207b1044ccb8be291cd",
-    "cis8": {
-      "linked": true,
-      "contractIndex": 12801,
-      "namespace": "eip155:8453",
-      "keyType": "secp256k1-uncompressed",
-      "publicKeyHex": "044e010173c01b40d186c35b9598dac7dd1d65b3891de1ebaca96d585b6fb87bd3f6cf9cad84d88a267a99cf79758c3163282eed761ef5ea689a12dc47080c4eb2",
-      "derivedEvmAddress": "0x5236AB695CFF69D48b4B4bD5d838E8450BE11525",
-      "registryStatus": "Active",
-      "registryOwner": "3V77ovX6oq8WQwGanBeuBLee6JD4Czfm5RewqU4etkzFx17rLZ",
-      "proofScheme": "ethereum-personal-sign",
-      "ownerMatchesAgent": true
+  "agentCardUri": "https://raw.githubusercontent.com/lamaaguilar9-web/sentinel-concordium-trusted-agent/main/.well-known/agent-card.json",
+  "agentCardSha256Hex": "d108c0c513934e0c74057845dd60392b2d43a27f572aec3bcd7067cfeb134da1",
+  "contracts": {
+    "cis8004AgentRegistry": {
+      "index": 12802,
+      "subindex": 0
+    },
+    "cis8ExternalKeyRegistry": {
+      "index": 12801,
+      "subindex": 0
     }
   },
-  "setAgentUriPayload": {
+  "cis8004SetAgentUriTransaction": {
     "network": "testnet",
     "contract_address": {
       "index": 12802,
@@ -36,49 +31,49 @@
       "token_id": "8b06000000000000",
       "agent_uri": {
         "Some": [
-          "https://sentinelfleet.tech/.well-known/agent-card.json"
+          "https://raw.githubusercontent.com/lamaaguilar9-web/sentinel-concordium-trusted-agent/main/.well-known/agent-card.json"
         ]
       },
       "metadata_hash": {
         "Some": [
           [
-            79,
-            138,
+            209,
+            8,
+            192,
+            197,
+            19,
             147,
+            78,
+            12,
+            116,
+            5,
+            120,
+            69,
+            221,
+            96,
+            57,
+            43,
+            45,
+            67,
+            162,
+            127,
+            87,
             42,
-            2,
-            97,
-            25,
-            48,
-            9,
-            28,
-            28,
-            37,
-            140,
-            22,
-            147,
-            231,
-            110,
-            1,
-            86,
-            64,
-            234,
-            41,
-            188,
-            68,
+            236,
+            59,
+            205,
             112,
-            219,
-            51,
-            85,
-            170,
-            44,
-            194,
-            16
+            103,
+            207,
+            235,
+            19,
+            77,
+            161
           ]
         ]
       }
     },
-    "parameter_hex": "088b06000000000000013600000068747470733a2f2f73656e74696e656c666c6565742e746563682f2e77656c6c2d6b6e6f776e2f6167656e742d636172642e6a736f6e014f8a932a02611930091c1c258c1693e76e015640ea29bc4470db3355aa2cc210",
+    "parameter_hex": "088b06000000000000017500000068747470733a2f2f7261772e67697468756275736572636f6e74656e742e636f6d2f6c616d61616775696c6172392d7765622f73656e74696e656c2d636f6e636f726469756d2d747275737465642d6167656e742f6d61696e2f2e77656c6c2d6b6e6f776e2f6167656e742d636172642e6a736f6e01d108c0c513934e0c74057845dd60392b2d43a27f572aec3bcd7067cfeb134da1",
     "suggested_energy": 30000,
     "sender": "3V77ovX6oq8WQwGanBeuBLee6JD4Czfm5RewqU4etkzFx17rLZ",
     "notes": [

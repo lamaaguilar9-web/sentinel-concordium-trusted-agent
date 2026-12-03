@@ -37,7 +37,6 @@ export interface ConcordiumBadgeParams {
   tokenAddress: string | null;
   owner: {
     account: string;
-    did: string;
   };
   agentWallet: string;
   contracts: {
@@ -293,7 +292,6 @@ export function buildSentinelAgentCard(options: BuildAgentCardOptions = {}): Bui
       tokenAddress: caipTokenAddress,
       owner: {
         account: `${chainPrefix}:${ownerAccount}`,
-        did: ownerDid,
       },
       agentWallet: `${chainPrefix}:${ownerAccount}`,
       contracts: {

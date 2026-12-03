@@ -2,7 +2,7 @@
   "schemaVersion": "1.0",
   "name": "Sentinel Fleet — Multi-Chain DeFi Invariant & Risk Guard",
   "description": "Deterministic read-only DeFi conservation-law invariant shields, oracle divergence circuit breakers, ERC-4626 solvency audits, and non-broadcasting preflight simulation anchored to Concordium ZKP accountability (CIS-8004 + CIS-8).",
-  "url": "https://sentinelfleet.tech/.well-known/agent-card.json",
+  "url": "https://raw.githubusercontent.com/lamaaguilar9-web/sentinel-concordium-trusted-agent/main/.well-known/agent-card.json",
   "version": "2.3.0",
   "provider": {
     "organization": "Sentinel Fleet Technologies",
@@ -80,8 +80,7 @@
         "params": {
           "tokenAddress": "ccd:4221332d34e1694168c2a0c0b3fd0f27/cis-2:JyP9WWZcozovMYLJWWexS",
           "owner": {
-            "account": "ccd:4221332d34e1694168c2a0c0b3fd0f27:3V77ovX6oq8WQwGanBeuBLee6JD4Czfm5RewqU4etkzFx17rLZ",
-            "did": "did:ccd:testnet:acc:3V77ovX6oq8WQwGanBeuBLee6JD4Czfm5RewqU4etkzFx17rLZ"
+            "account": "ccd:4221332d34e1694168c2a0c0b3fd0f27:3V77ovX6oq8WQwGanBeuBLee6JD4Czfm5RewqU4etkzFx17rLZ"
           },
           "agentWallet": "ccd:4221332d34e1694168c2a0c0b3fd0f27:3V77ovX6oq8WQwGanBeuBLee6JD4Czfm5RewqU4etkzFx17rLZ",
           "contracts": {

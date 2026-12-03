@@ -54,7 +54,7 @@ export const SENTINEL_IDENTITY = {
   baseSepoliaUsdcAsset: "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
   agentCardUri:
     process.env.SENTINEL_AGENT_CARD_URI ??
-    "https://sentinelfleet.tech/.well-known/agent-card.json",
+    "https://raw.githubusercontent.com/lamaaguilar9-web/sentinel-concordium-trusted-agent/main/.well-known/agent-card.json",
   organizationName: "Sentinel Fleet Technologies",
   websiteUrl: "https://sentinelfleet.tech",
   documentationUrl: "https://api.sentinelfleet.tech/llms.txt",
